@@ -3,6 +3,20 @@ plugins {
 }
 
 repositories {
+	// Loom 会自动加入 Maven Central；GitHub Actions 共享出口 IP 偶发 429 限流。
+	// 把 Cloth Config / ModMenu 的 group 从 Central 排除，强制走它们各自的官方仓库。
+	all {
+		if (it instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+			def u = it.url.toString()
+			if (u.contains('repo.maven.apache.org') || u.contains('repo1.maven.org')) {
+				it.content {
+					excludeGroup 'me.shedaniel'
+					excludeGroup 'me.shedaniel.cloth'
+					excludeGroup 'com.terraformersmc'
+				}
+			}
+		}
+	}
 	maven {
 		name = 'Shedaniel'
 		url = 'https://maven.shedaniel.me/'
