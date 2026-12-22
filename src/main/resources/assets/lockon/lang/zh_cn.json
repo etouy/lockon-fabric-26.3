@@ -1,0 +1,13 @@
+{
+  "key.category.lockon.main": "锁定目标",
+  "key.categories.lockon" : "锁定目标",
+  "key.lockon.lock_on" : "锁定目标",
+  "key.lockon.switchTargets" : "切换目标",
+
+  "text.autoconfig.lockon.title": "锁定目标 配置",
+  "text.autoconfig.lockon.option.range": "范围",
+  "text.autoconfig.lockon.option.range.@Tooltip": "可以锁定到目标的最大距离（格）。",
+  "text.autoconfig.lockon.option.enableForInteractionEntities": "锁定交互实体",
+  "text.autoconfig.lockon.option.enableForInteractionEntities.@Tooltip[0]": "为通过 Interaction 实体",
+  "text.autoconfig.lockon.option.enableForInteractionEntities.@Tooltip[1]": "添加自定义怪物的服务器插件启用。"
+}

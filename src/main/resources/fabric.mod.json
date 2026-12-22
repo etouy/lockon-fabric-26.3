@@ -1,0 +1,47 @@
+{
+	"schemaVersion": 1,
+	"id": "lockon",
+	"version": "${version}",
+	"name": "Lock On",
+	"description": "Lock on to enemies, ported to Fabric!",
+	"authors": [
+		"Maxmani",
+		"Tfarcenim"
+	],
+	"contact": {
+		"homepage": "https://modrinth.com/mod/lock-on",
+		"sources": "https://github.com/Maxmani/lock-on",
+		"issues": "https://github.com/Maxmani/lock-on/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/lockon/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"net.reimaden.lockon.LockOn"
+		],
+		"modmenu": [
+			"net.reimaden.lockon.config.ModMenuIntegration"
+		]
+	},
+	"mixins": [
+		"lockon.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*",
+		"cloth-config": ">=26.3.161"
+	},
+	"suggests": {
+		"modmenu": "*"
+	},
+	"custom": {
+		"modmenu": {
+			"links": {
+				"modmenu.discord": "https://discord.gg/WESu6XEcF7"
+			}
+		}
+	}
+}
