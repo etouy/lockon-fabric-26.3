@@ -13,5 +13,6 @@ public class LockOn implements ClientModInitializer {
 	public void onInitializeClient() {
 		AutoConfig.register(LockOnConfig.class, GsonConfigSerializer::new);
 		LockOnHandler.registerKeys();
+		LockOnRenderer.register();
 	}
 }

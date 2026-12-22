@@ -28,6 +28,15 @@
 5. **保留逻辑**：`Interaction#getHeight` 的 invoker mixin 仍有效；目标筛选（Enemy / Interaction、视线检测、不可见过滤、按范围与锁定状态轮换目标）、退出条件（距离 > range*2、目标死亡、断开连接）与原版一致。
 6. 新增 `zh_cn.json` 中文本地化，并补充 `key.category.lockon.main` 语言键。
 
+## 1.0.2+26.3：恢复黄色锁定指示器
+
+原版 Fabric 移植（Maxmani/lock-on 1.20.x）完全没有渲染代码，所以锁定时看不到原版 Forge/NeoForge LockOn（Tfarcenim/LockOn）那个黄色提示。1.0.2 补上了：
+
+- 锁定时在目标实体上方绘制一个**旋转的黄色四角星**（颜色 `#FFFF00`，与原版默认 `#FFFFFF00` 一致）
+- 通过 Fabric `LevelRenderEvents.COLLECT_SUBMITS` + `SubmitNodeCollector.submitCustomGeometry` + `RenderTypes.debugTriangleFan()` 提交（26.3 新渲染管线），顶点为 POSITION_COLOR、三角形扇
+- 位置跟随目标插值位置 + `getBbHeight()`，用 `CameraRenderState.orientation` 做 billboard，绕屏幕法线按原版速度旋转
+- 相关代码：`LockOnRenderer.java`；`LockOnHandler` 暴露 `isLockedOn()/getTargeted()` 只读访问器
+
 ## 构建
 
 ```bash
@@ -35,6 +44,8 @@
 ```
 
 GitHub Actions 工作流位于 `.github/workflows/build.yml`（push / PR / 手动触发），产物在 `build/libs/`，Artifact 名为 `LockOn-26.3`。
+
+> 构建说明：`build.gradle` 里把 `me.shedaniel*` 与 `com.terraformersmc` 从 Maven Central 排除并指向官方仓库，避免 GitHub Actions 共享出口 IP 对 Central 的 429 限流。Cloud build 已验证通过：run `51050310278`。
 
 ## 安装
 

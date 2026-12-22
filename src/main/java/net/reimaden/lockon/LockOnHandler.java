@@ -90,6 +90,14 @@ public class LockOnHandler {
     private static boolean lockedOn;
     private static Entity targeted;
 
+    public static boolean isLockedOn() {
+        return lockedOn;
+    }
+
+    public static Entity getTargeted() {
+        return targeted;
+    }
+
     public static boolean handleKeyPress(Player player) {
         if (player != null && !INSTANCE.isPaused()) {
             if (targeted != null) {
