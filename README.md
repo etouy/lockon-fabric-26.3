@@ -1,4 +1,10 @@
-# Lock On 1.0.1 — Minecraft 26.3 / Fabric 非官方移植
+# Lock On 1.0.1 — Minecraft 26.3 / Fabric 非官方移植（LockOnly 特供分支）
+
+> **本分支 = LockOnly 特供版（v1.0.4-lockonly）**：只保留「循环锁敌 + 寻怪靠近 + 保持身位 + 1 格地形处理 + HUD 提示」，**完全移除自动攻击**（不调用 `gameMode.attack`，不发送 `ServerboundAttackPacket` / `ServerboundPunchPacket`）。攻击由你按住鼠标左键手动完成，适用于不允许自动攻击的服务器。
+>
+> 对比：`main` 分支的 v1.0.4 是带自动攻击的完整版，Release 仍保留在仓库里；本分支使用单独的版本号、单独的 Release 标签与 Artifact 名称（LockOn-26.3-LockOnly），不会混淆。
+>
+> 另外本分支把目标筛选顺序优化为「先做低成本筛选，再对候选怪做视线射线检测」，循环检测开销更低。
 
 原项目：[Maxmani/lock-on](https://github.com/Maxmani/lock-on)（已归档，MIT 协议，作者 Maxmani / Tfarcenim）。
 本仓库是基于其 1.20.x 分支源码的 26.3 Fabric 移植版，锁定逻辑与配置项保持不变。

@@ -3,11 +3,11 @@
   "key.categories.lockon" : "Lock On",
   "key.lockon.lock_on" : "Lock On",
   "key.lockon.switchTargets" : "Switch Targets",
-  "key.lockon.auto_kite" : "Auto Fight (seek + attack + keep distance)",
+  "key.lockon.auto_kite" : "Lock & Move (loop lock + keep distance)",
 
-  "hud.lockon.auto_kite" : "Auto Fight ON (R to stop)",
-  "message.lockon.auto_kite.enabled" : "Auto Fight: ON",
-  "message.lockon.auto_kite.disabled" : "Auto Fight: OFF",
+  "hud.lockon.auto_kite" : "Lock & Move ON (R to stop)",
+  "message.lockon.auto_kite.enabled" : "Lock & Move: ON",
+  "message.lockon.auto_kite.disabled" : "Lock & Move: OFF",
 
   "text.autoconfig.lockon.title": "Lock On Configuration",
   "text.autoconfig.lockon.option.range": "Range",

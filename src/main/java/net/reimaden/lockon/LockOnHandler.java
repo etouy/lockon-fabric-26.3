@@ -218,8 +218,9 @@ public class LockOnHandler {
         return player.level()
                 .getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(config.range)).stream()
                 .filter(interactionsEnabled)
-                .filter(lineOfSight)
                 .filter(ENTITY_PREDICATE)
+                // 先做低成本筛选，只对真正的候选怪做视线射线检测
+                .filter(lineOfSight)
                 .sorted(Comparator.comparingDouble(entity -> entity.distanceToSqr(player)))
                 .toList();
     }

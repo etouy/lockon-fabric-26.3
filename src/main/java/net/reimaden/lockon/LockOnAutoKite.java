@@ -5,9 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
@@ -16,15 +14,17 @@ import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.phys.Vec2;
 
 /**
- * Auto-fight controller for mob farming on simple terrain (client-side).
+ * Lock &amp; Move special edition (NO auto attack).
  *
  * <p>While enabled it locks the nearest valid mob in the existing Lock On search range,
- * walks toward it, attacks with the main-hand melee weapon when the attack is charged and
- * the target is in reach, keeps the distance at the edge of melee reach, retreats when too
- * close, and strafes inside the tolerance band. One-block steps are handled by jumping when
+ * walks toward it, keeps the distance at the edge of melee reach, retreats when too close,
+ * and strafes inside the tolerance band. One-block steps are handled by jumping when
  * horizontal collision is detected while moving. When the target dies the next nearest
  * target is locked automatically. Movement is injected as synthetic keyboard input through
- * {@code KeyboardInputMixin}; attack uses the ordinary multi-player attack path.</p>
+ * {@code KeyboardInputMixin}.</p>
+ *
+ * <p>This edition never calls {@code gameMode.attack} and never sends attack/swing packets.
+ * The player attacks manually with the left mouse button.</p>
  */
 public final class LockOnAutoKite {
     // 目标身位 = 有效近战攻击距离 - 安全余量（应对延迟与服务端位置不同步）
@@ -174,9 +174,6 @@ public final class LockOnAutoKite {
 
         syntheticInput = new Input(forward, backward, left, right, jump, false, sprint);
         syntheticMove = move;
-
-        // 自动攻击：只对当前锁定的近战目标出手
-        tryAttack(client, player, target, attackRange);
     }
 
     private static AttackRange getAttackRange(Player player) {
@@ -186,27 +183,5 @@ public final class LockOnAutoKite {
             range = AttackRange.defaultFor(player);
         }
         return range;
-    }
-
-    /**
-     * 复现 26.3 原版近战攻击流程（满蓄力 + 距离/视线/使用物品检查），
-     * 然后调用客户端攻击预测并发送挥手包。
-     */
-    private static void tryAttack(Minecraft client, LocalPlayer player, Entity target, AttackRange attackRange) {
-        if (!target.isAlive() || !target.isAttackable() || target.is(player)) return;
-        if (client.level == null || client.gameMode == null || player.connection == null) return;
-        if (player.isSpectator() || player.isUsingItem() || player.isHandsBusy()) return;
-
-        ItemStack stack = player.getMainHandItem();
-        if (!stack.isItemEnabled(client.level.enabledFeatures())) return;
-        if (player.cannotAttackWithItem(stack, 0)) return;
-        // 等蓄力条满（与 AutoAttack 模组一致的满蓄力攻击节奏）
-        if (player.getAttackStrengthScale(0.0F) < 1.0F) return;
-        if (!player.hasLineOfSight(target)) return;
-        if (!attackRange.isInRange(player, target.getBoundingBox(), 0.0)) return;
-
-        client.gameMode.attack(player, target);
-        player.swing(InteractionHand.MAIN_HAND, stack.getAttackAnimation(), false);
-        player.connection.send(ServerboundPunchPacket.INSTANCE);
     }
 }
