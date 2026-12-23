@@ -3,7 +3,11 @@
   "key.categories.lockon" : "锁定目标",
   "key.lockon.lock_on" : "锁定目标",
   "key.lockon.switchTargets" : "切换目标",
-  "key.lockon.auto_kite" : "自动走位（循环锁敌+保持身位）",
+  "key.lockon.auto_kite" : "自动战斗（寻怪+攻击+保持身位）",
+
+  "hud.lockon.auto_kite" : "自动战斗中（按 R 关闭）",
+  "message.lockon.auto_kite.enabled" : "自动战斗：开启",
+  "message.lockon.auto_kite.disabled" : "自动战斗：关闭",
 
   "text.autoconfig.lockon.title": "锁定目标 配置",
   "text.autoconfig.lockon.option.range": "范围",

@@ -57,6 +57,30 @@
 
 相关代码：`LockOnAutoKite.java`、`KeyboardInputMixin.java`、`ClientInputAccessor.java`、`LockOnHandler.java`。
 
+## 1.0.4+26.3：自动战斗脚本（寻怪 + 自动攻击 + 1 格地形 + 开启提示）
+
+按实测反馈重做自动模式，默认由 **R** 键开关（`key.lockon.auto_kite`）：
+
+- **自动寻怪**：搜索范围内有目标就锁定最近的并**主动走过去**（不再是纯被动）；过程中每 10 tick 用滞回切换更近目标；目标死亡/离队后自动重锁下一个最近的怪
+- **自动近战攻击**：不再依赖 AutoAttack 按住左键。满足以下条件时由本模组直接调用 `client.gameMode.attack(...)`：
+  - 目标存活、可攻击、非自己、主手物品可用（`isItemEnabled`）
+  - `!cannotAttackWithItem(stack, 0)` 且 `getAttackStrengthScale(0.0F) >= 1.0F`（满蓄力，和原 AutoAttack 节奏一致）
+  - 未使用物品、非旁观、手不忙、有视线；`AttackRange.isInRange(player, targetAABB, 0.0)`（26.3 官方判定）
+  - 攻击后补 `player.swing(MAIN_HAND, stack.getAttackAnimation(), false)` + `ServerboundPunchPacket`
+  - 只处理近战主手攻击（弓弩等远程不处理）
+- **身位 + 一格地形**：
+  - 目标在攻击距离外 → 按 W 自动靠近；目标太近 → 后退；距离带内（±0.25）→ 横向环绕
+  - 走位中一旦 `player.horizontalCollision && player.onGround()` → 跳跃（翻上 1 格台阶/矮障碍）
+  - 持续被挡 → 自动侧移绕行，并每 20 tick 换一次环绕方向；不会原地卡死
+  - 距离仍按 26.3 `AttackRange` 有效近战距离 − 0.5 格安全余量计算
+- **开启提示**：
+  - 切换时在动作栏显示 `Auto Fight: ON/OFF`（中文：自动战斗：开启/关闭）
+  - 开启期间屏幕左上角常驻 HUD：「自动战斗：开启（按 R 关闭）」半透明黑底 + 黄色文字
+- **结束**：R 再次关闭 / G 手动解锁 → 停止走位与攻击并解除锁定；打开 GUI 或上载具时暂停输入与攻击；断线时自动关闭
+- 攻击与移动均为纯客户端逻辑，走原版移动/攻击包；不再需要借助 AutoAttack 模组按住左键
+
+> 注意：模块名仍叫 Auto Kite，但功能已扩展为完整自动战斗模式；常量（安全余量 0.5、死区 0.25、换向间隔等）在 `LockOnAutoKite.java` 顶部可直接调。
+
 ## 构建
 
 ```bash

@@ -1,7 +1,13 @@
 package net.reimaden.lockon;
 
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
@@ -10,13 +16,15 @@ import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.phys.Vec2;
 
 /**
- * Passive kiting controller for mob farming on simple terrain.
+ * Auto-fight controller for mob farming on simple terrain (client-side).
  *
- * <p>Runs entirely client-side by overriding the local player's keyboard input (the vanilla
- * movement packet path still applies). It never chases far targets: it waits for mobs to come
- * into the lock-on range, keeps the target at the edge of melee attack reach, retreats when
- * too close, strafes inside the dead zone and hops when blocked. When the target dies or is
- * lost the next nearest target is picked automatically (reused from LockOnHandler).</p>
+ * <p>While enabled it locks the nearest valid mob in the existing Lock On search range,
+ * walks toward it, attacks with the main-hand melee weapon when the attack is charged and
+ * the target is in reach, keeps the distance at the edge of melee reach, retreats when too
+ * close, and strafes inside the tolerance band. One-block steps are handled by jumping when
+ * horizontal collision is detected while moving. When the target dies the next nearest
+ * target is locked automatically. Movement is injected as synthetic keyboard input through
+ * {@code KeyboardInputMixin}; attack uses the ordinary multi-player attack path.</p>
  */
 public final class LockOnAutoKite {
     // 目标身位 = 有效近战攻击距离 - 安全余量（应对延迟与服务端位置不同步）
@@ -27,12 +35,14 @@ public final class LockOnAutoKite {
     private static final double TARGET_SWITCH_HYSTERESIS = 1.0;
     private static final int TARGET_SWITCH_INTERVAL = 10; // ticks
     private static final int ACQUIRE_INTERVAL = 5;        // ticks, 无目标时等待重锁
+    private static final int STUCK_TICKS_BEFORE_SLIDE = 5;
 
     private static boolean enabled;
     private static Input syntheticInput;
     private static Vec2 syntheticMove = Vec2.ZERO;
     private static int strafeDirection = 1; // 1 = right, -1 = left
     private static int ticks;
+    private static int stuckTicks;
 
     private LockOnAutoKite() {
     }
@@ -47,7 +57,15 @@ public final class LockOnAutoKite {
             syntheticInput = null;
             syntheticMove = Vec2.ZERO;
             strafeDirection = 1;
+            stuckTicks = 0;
         }
+    }
+
+    public static void notifyToggle(Player player, boolean on) {
+        if (player == null) return;
+        player.sendOverlayMessage(Component.translatable(on
+                ? "message.lockon.auto_kite.enabled"
+                : "message.lockon.auto_kite.disabled"));
     }
 
     public static Input getSyntheticInput() {
@@ -58,12 +76,23 @@ public final class LockOnAutoKite {
         return syntheticMove;
     }
 
+    public static void registerHud() {
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(LockOn.MOD_ID, "auto_kite"),
+                (extractor, deltaTracker) -> {
+                    Minecraft client = Minecraft.getInstance();
+                    if (client.player == null || !enabled) return;
+                    Component label = Component.translatable("hud.lockon.auto_kite");
+                    extractor.fill(2, 2, 156, 16, 0x80000000);
+                    extractor.text(client.font, label, 6, 6, 0xFFFFFF00);
+                });
+    }
+
     public static void tick(Minecraft client) {
         syntheticInput = null;
         syntheticMove = Vec2.ZERO;
         if (!enabled) return;
 
-        Player player = client.player;
+        LocalPlayer player = client.player;
         if (player == null || client.level == null || player.isPassenger()) return;
         // 打开背包/聊天/菜单时暂停自动输入，避免在 GUI 里被强制走动
         if (client.gui.screen() != null) return;
@@ -86,7 +115,8 @@ public final class LockOnAutoKite {
             if (target == null) return;
         }
 
-        double reach = effectiveMeleeReach(player);
+        AttackRange attackRange = getAttackRange(player);
+        double reach = attackRange.effectiveMaxRange(player);
         double desired = Math.max(0.25, reach - SAFETY_MARGIN);
         double distance = Math.sqrt(target.getBoundingBox().distanceToSqr(player.getEyePosition()));
 
@@ -94,27 +124,46 @@ public final class LockOnAutoKite {
         boolean backward = false;
         boolean left = false;
         boolean right = false;
-        boolean jump = false;
 
-        if (distance < desired - DEAD_ZONE) {
+        if (distance > desired + DEAD_ZONE) {
+            // 目标在攻击距离之外：朝目标走过去（简化寻怪，直线接近）
+            forward = true;
+        } else if (distance < desired - DEAD_ZONE) {
             // 离太近：后退拉开距离
             backward = true;
-            if (player.horizontalCollision && player.onGround()) {
-                jump = true;
-            }
-        } else if (distance <= desired + DEAD_ZONE) {
-            // 距离带内：横向环绕保持身位；被挡就跳一下并反向绕
+        } else {
+            // 距离带内：横向环绕保持身位
             if (strafeDirection > 0) {
                 right = true;
             } else {
                 left = true;
             }
-            if (player.horizontalCollision && player.onGround()) {
+        }
+
+        // 1 格台阶/栅栏类障碍：移动中发生水平碰撞且在地面时跳一下；
+        // 持续被挡时侧移绕行并每隔一段时间换方向。
+        boolean jump = false;
+        boolean moving = forward || backward || left || right;
+        if (moving && player.horizontalCollision) {
+            if (player.onGround()) {
                 jump = true;
+            }
+            stuckTicks++;
+            if (stuckTicks > STUCK_TICKS_BEFORE_SLIDE) {
+                if (strafeDirection > 0) {
+                    right = true;
+                } else {
+                    left = true;
+                }
+            }
+            if (stuckTicks % 20 == 0) {
                 strafeDirection = -strafeDirection;
             }
+        } else if (!player.horizontalCollision) {
+            stuckTicks = 0;
         }
-        // else: 距离偏远——被动等待怪物靠近，不主动追怪
+
+        boolean sprint = forward && distance > desired + 1.5 && !player.isUsingItem();
 
         float x = (left ? 1.0F : 0.0F) - (right ? 1.0F : 0.0F);
         float y = (forward ? 1.0F : 0.0F) - (backward ? 1.0F : 0.0F);
@@ -123,20 +172,41 @@ public final class LockOnAutoKite {
             move = move.normalized();
         }
 
-        syntheticInput = new Input(forward, backward, left, right, jump, false, false);
+        syntheticInput = new Input(forward, backward, left, right, jump, false, sprint);
         syntheticMove = move;
+
+        // 自动攻击：只对当前锁定的近战目标出手
+        tryAttack(client, player, target, attackRange);
     }
 
-    /**
-     * 26.3 近战攻击距离：优先主手物品的 ATTACK_RANGE 组件，没有则用实体交互距离属性的默认值。
-     * effectiveMaxRange 会按创造/生存模式与属性计算有效上限。
-     */
-    private static double effectiveMeleeReach(Player player) {
+    private static AttackRange getAttackRange(Player player) {
         ItemStack stack = player.getMainHandItem();
         AttackRange range = stack.get(DataComponents.ATTACK_RANGE);
         if (range == null) {
             range = AttackRange.defaultFor(player);
         }
-        return range.effectiveMaxRange(player);
+        return range;
+    }
+
+    /**
+     * 复现 26.3 原版近战攻击流程（满蓄力 + 距离/视线/使用物品检查），
+     * 然后调用客户端攻击预测并发送挥手包。
+     */
+    private static void tryAttack(Minecraft client, LocalPlayer player, Entity target, AttackRange attackRange) {
+        if (!target.isAlive() || !target.isAttackable() || target.is(player)) return;
+        if (client.level == null || client.gameMode == null || player.connection == null) return;
+        if (player.isSpectator() || player.isUsingItem() || player.isHandsBusy()) return;
+
+        ItemStack stack = player.getMainHandItem();
+        if (!stack.isItemEnabled(client.level.enabledFeatures())) return;
+        if (player.cannotAttackWithItem(stack, 0)) return;
+        // 等蓄力条满（与 AutoAttack 模组一致的满蓄力攻击节奏）
+        if (player.getAttackStrengthScale(0.0F) < 1.0F) return;
+        if (!player.hasLineOfSight(target)) return;
+        if (!attackRange.isInRange(player, target.getBoundingBox(), 0.0)) return;
+
+        client.gameMode.attack(player, target);
+        player.swing(InteractionHand.MAIN_HAND, stack.getAttackAnimation(), false);
+        player.connection.send(ServerboundPunchPacket.INSTANCE);
     }
 }

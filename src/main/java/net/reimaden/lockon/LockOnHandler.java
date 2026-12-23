@@ -52,13 +52,15 @@ public class LockOnHandler {
                     LockOnAutoKite.setEnabled(false);
                     leaveLockOn();
                 }
+                LockOnAutoKite.notifyToggle(INSTANCE.player, enable);
             }
 
             while (lockOn.consumeClick()) {
                 if (LockOnAutoKite.isEnabled()) {
-                    // 手动解除锁定同时退出自动走位
+                    // 手动解除锁定同时退出自动战斗
                     LockOnAutoKite.setEnabled(false);
                     leaveLockOn();
+                    LockOnAutoKite.notifyToggle(INSTANCE.player, false);
                 } else if (lockedOn) {
                     leaveLockOn();
                 } else {
