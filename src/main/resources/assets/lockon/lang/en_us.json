@@ -3,6 +3,7 @@
   "key.categories.lockon" : "Lock On",
   "key.lockon.lock_on" : "Lock On",
   "key.lockon.switchTargets" : "Switch Targets",
+  "key.lockon.auto_kite" : "Auto Kite (loop lock + keep distance)",
 
   "text.autoconfig.lockon.title": "Lock On Configuration",
   "text.autoconfig.lockon.option.range": "Range",

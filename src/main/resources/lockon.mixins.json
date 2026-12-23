@@ -6,7 +6,9 @@
 		"defaultRequire": 1
 	},
 	"client": [
-		"MouseHandlerMixin"
+		"MouseHandlerMixin",
+		"KeyboardInputMixin",
+		"ClientInputAccessor"
 	],
 	"mixins": [
 		"InteractionInvoker"

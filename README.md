@@ -37,6 +37,26 @@
 - 位置跟随目标插值位置 + `getBbHeight()`，用 `CameraRenderState.orientation` 做 billboard，绕屏幕法线按原版速度旋转
 - 相关代码：`LockOnRenderer.java`；`LockOnHandler` 暴露 `isLockedOn()/getTargeted()` 只读访问器
 
+## 1.0.3+26.3：自动循环锁敌 + 被动走位（刷怪向）
+
+新增按键 **R**（默认，可在控制里改）：`key.lockon.auto_kite`「自动走位（循环锁敌+保持身位）」。
+
+- **开启**：若当前没有锁定目标，自动锁定搜索范围内（沿用 Cloth Config 的 `range`）最近的合法怪；已有锁定则直接接管走位
+- **循环锁敌**：目标死亡、超出距离自动解除后，自动重新锁定最近的合法怪；每 10 tick 检查一次是否有明显更近（滞回 1.0 格）的目标并切换
+- **被动拉扯**：不主动追怪；距离偏远时原地等待怪物靠近
+  - 身位目标 = 近战有效攻击距离 − 安全余量 0.5 格。
+  - 有效距离取自主手物品 `DataComponents.ATTACK_RANGE` 的 `effectiveMaxRange`，无组件时用 `AttackRange.defaultFor(player)`（实体交互距离属性）
+  - 距离 = 玩家眼睛到目标 AABB 的最近距离（与原版 `AttackRange` 口径一致）
+  - 太近（< 目标 − 0.25）→ 后退拉开
+  - 距离带内（±0.25）→ 左右横向环绕保持身位
+  - 后退/环绕遇到 `horizontalCollision` 且在地面时 → 跳一下（越一格），环绕时同时反向
+- **输入方式**：`KeyboardInputMixin` 在 26.3 的 `KeyboardInput.tick()` 末尾把 `keyPresses` 与 `moveVector` 替换为控制器生成的按键状态（WASD/跳跃），仍走原版物理与 `ServerboundPlayerInputPacket`，纯客户端
+- **暂停/结束**：打开任何界面（`gui.screen() != null`）或乘坐载具时暂停自动输入；按 R 关闭 / 按 G 手动解锁都会停止走位并解除锁定；断开连接时自动关闭模式
+- 攻击仍交给 Auto Attack 模组（按住左键），本模组只负责锁定、视角、站位与走位
+- 不做寻路、不追怪、不主动靠近超出距离的目标；卡在无法通过的障碍前时只会原地跳/换向
+
+相关代码：`LockOnAutoKite.java`、`KeyboardInputMixin.java`、`ClientInputAccessor.java`、`LockOnHandler.java`。
+
 ## 构建
 
 ```bash
@@ -60,4 +80,5 @@ GitHub Actions 工作流位于 `.github/workflows/build.yml`（push / PR / 手�
 
 - 使用 JDK 25 `javac` 对照官方 Minecraft 26.3 客户端类、Fabric Loader 0.20.1、Fabric API 0.170.0+26.3、Cloth Config 26.3.161、ModMenu 21.0.3 编译，**0 错误**。
 - 已用 `javap` 核对关键字节码：`MouseHandlerMixin` 的注入目标为 `turnPlayer` + `LocalPlayer.turn(DD)V`，`InteractionInvoker` 指向 `Interaction.getHeight`。
+- GitHub Actions 云端构建通过：run `51050310278`（1.0.1 基础移植）、run `51062807625`（1.0.2 黄色指示器）。
 - 尚未在游戏内实测；如果锁定视角、切换目标或配置界面有异常，请把 `logs/latest.log` 或 crash-report 发出来。

@@ -3,6 +3,7 @@
   "key.categories.lockon" : "锁定目标",
   "key.lockon.lock_on" : "锁定目标",
   "key.lockon.switchTargets" : "切换目标",
+  "key.lockon.auto_kite" : "自动走位（循环锁敌+保持身位）",
 
   "text.autoconfig.lockon.title": "锁定目标 配置",
   "text.autoconfig.lockon.option.range": "范围",

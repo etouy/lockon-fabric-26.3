@@ -18,6 +18,7 @@ import net.reimaden.lockon.config.LockOnConfig;
 import net.reimaden.lockon.mixin.InteractionInvoker;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -28,6 +29,7 @@ public class LockOnHandler {
 
     private static final String KEY_LOCK_ON = "key." + LockOn.MOD_ID + ".lock_on";
     private static final String KEY_SWITCH_TARGETS = "key." + LockOn.MOD_ID + ".switchTargets";
+    private static final String KEY_AUTO_KITE = "key." + LockOn.MOD_ID + ".auto_kite";
 
     // 26.3: 按键分类改为 KeyMapping.Category(Identifier)
     private static final KeyMapping.Category CATEGORY =
@@ -35,11 +37,29 @@ public class LockOnHandler {
 
     private static KeyMapping lockOn;
     private static KeyMapping switchTargets;
+    private static KeyMapping autoKite;
 
     private static void tickLocking() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (autoKite.consumeClick()) {
+                boolean enable = !LockOnAutoKite.isEnabled();
+                if (enable) {
+                    LockOnAutoKite.setEnabled(true);
+                    if (!lockedOn || targeted == null) {
+                        attemptAutoLock(INSTANCE.player);
+                    }
+                } else {
+                    LockOnAutoKite.setEnabled(false);
+                    leaveLockOn();
+                }
+            }
+
             while (lockOn.consumeClick()) {
-                if (lockedOn) {
+                if (LockOnAutoKite.isEnabled()) {
+                    // 手动解除锁定同时退出自动走位
+                    LockOnAutoKite.setEnabled(false);
+                    leaveLockOn();
+                } else if (lockedOn) {
                     leaveLockOn();
                 } else {
                     attemptEnterLockOn(INSTANCE.player);
@@ -61,11 +81,17 @@ public class LockOnHandler {
             }
 
             tickLockedOn();
+
+            // 自动走位：保持距离、自动重锁、按需重新选最近目标
+            LockOnAutoKite.tick(INSTANCE);
         });
     }
 
     private static void logOff() {
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> leaveLockOn());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            LockOnAutoKite.setEnabled(false);
+            leaveLockOn();
+        });
     }
 
     public static void registerKeys() {
@@ -80,6 +106,12 @@ public class LockOnHandler {
                 KEY_SWITCH_TARGETS,
                 InputConstants.Type.KEYBOARD,
                 InputConstants.getKey("key.keyboard.v").getValue(),
+                CATEGORY
+        ));
+        autoKite = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                KEY_AUTO_KITE,
+                InputConstants.Type.KEYBOARD,
+                InputConstants.getKey("key.keyboard.r").getValue(),
                 CATEGORY
         ));
 
@@ -130,6 +162,38 @@ public class LockOnHandler {
         }
     }
 
+    /**
+     * 自动走位模式用：直接选搜索范围内最近的合法目标（不追远处目标，被动等怪靠近）。
+     */
+    public static void attemptAutoLock(Player player) {
+        if (player == null) return;
+        List<Entity> candidates = getTargetCandidates(player);
+        if (candidates.isEmpty()) return;
+        Entity nearest = candidates.get(0);
+        targeted = nearest;
+        lockedOn = true;
+        entityList.clear();
+        entityList.add(nearest);
+        cycle = 0;
+    }
+
+    /**
+     * 自动走位模式用：当前目标仍有效时，若出现明显更近的目标（带滞回）就切换过去。
+     */
+    public static void considerAutoSwitch(Player player, double hysteresis) {
+        if (player == null || !lockedOn || targeted == null) return;
+        List<Entity> candidates = getTargetCandidates(player);
+        if (candidates.isEmpty()) return;
+        Entity nearest = candidates.get(0);
+        if (nearest == targeted) return;
+        if (!candidates.contains(targeted) || nearest.distanceTo(player) + hysteresis < targeted.distanceTo(player)) {
+            targeted = nearest;
+            entityList.clear();
+            entityList.add(nearest);
+            cycle = 0;
+        }
+    }
+
     private static void tickLockedOn() {
         entityList.removeIf(livingEntity -> !livingEntity.isAlive());
         if (targeted != null && !targeted.isAlive()) {
@@ -144,16 +208,22 @@ public class LockOnHandler {
 
     private static int cycle = -1;
 
-    private static Entity findNearby(Player player) {
+    private static List<Entity> getTargetCandidates(Player player) {
         LockOnConfig config = AutoConfig.getConfigHolder(LockOnConfig.class).getConfig();
         final Predicate<Entity> lineOfSight = player::hasLineOfSight;
         final Predicate<Entity> interactionsEnabled = entity -> config.enableForInteractionEntities || !(entity instanceof Interaction);
 
-        List<Entity> entities = player.level()
+        return player.level()
                 .getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(config.range)).stream()
                 .filter(interactionsEnabled)
                 .filter(lineOfSight)
-                .filter(ENTITY_PREDICATE).toList();
+                .filter(ENTITY_PREDICATE)
+                .sorted(Comparator.comparingDouble(entity -> entity.distanceToSqr(player)))
+                .toList();
+    }
+
+    private static Entity findNearby(Player player) {
+        List<Entity> entities = getTargetCandidates(player);
 
         if (lockedOn) {
             cycle++;
